@@ -8,8 +8,11 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+# Read by default. Only publish, which creates the release, gets write.
+# The build job runs third-party crates and holds the signing secrets, so
+# it shouldn't also hold a token that can change the repo.
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -39,6 +42,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       # A tag that disagrees with the crate version ships binaries whose
       # --version, update check, and About line all report the wrong number.
@@ -196,6 +201,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
     steps:
       # Full history and tags, because the release notes are built from the
       # commits between this tag and the one before it, and a shallow checkout
@@ -203,6 +210,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: artifacts
