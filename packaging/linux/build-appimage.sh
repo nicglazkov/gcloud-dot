@@ -41,9 +41,13 @@ esac
 EOF
 chmod +x "$APPDIR/AppRun"
 
+# Pinned release, checked against the sha256 GitHub publishes for the asset.
+# The old "continuous" build could change under us between two runs.
 TOOL="$STAGE/appimagetool"
-curl -fsSL -o "$TOOL" \
-  "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage"
+TOOL_URL="https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
+TOOL_SHA256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+curl -fsSL -o "$TOOL" "$TOOL_URL"
+echo "$TOOL_SHA256  $TOOL" | sha256sum -c - >/dev/null
 chmod +x "$TOOL"
 
 # --appimage-extract-and-run avoids needing FUSE, which GitHub runners lack.

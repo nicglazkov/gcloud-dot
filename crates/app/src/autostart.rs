@@ -40,7 +40,27 @@ pub fn set_enabled(enabled: bool) -> std::io::Result<()> {
 }
 
 fn executable() -> std::io::Result<PathBuf> {
-    std::env::current_exe()
+    // Inside an AppImage, current_exe() is a file in the temporary mount
+    // (/tmp/.mount_*), which is gone after the app quits. The runtime puts
+    // the real file's path in $APPIMAGE.
+    let exe = match std::env::var_os("APPIMAGE") {
+        Some(p) if !p.is_empty() => PathBuf::from(p),
+        _ => std::env::current_exe()?,
+    };
+    if in_temp_dir(&exe) {
+        return Err(std::io::Error::other(
+            "the app is running from a temporary folder; move it somewhere permanent first",
+        ));
+    }
+    Ok(exe)
+}
+
+/// A login item pointing into a shared temp folder runs whatever another
+/// user puts there next, so those paths are refused.
+fn in_temp_dir(p: &std::path::Path) -> bool {
+    ["/tmp", "/var/tmp", "/dev/shm", "/private/tmp", "/private/var/tmp"]
+        .iter()
+        .any(|d| p.starts_with(d))
 }
 
 // ---------------------------------------------------------------- macOS
@@ -174,14 +194,32 @@ fn enable() -> std::io::Result<()> {
          Type=Application\n\
          Name=GCloud Dot\n\
          Comment=Shows how long your gcloud auth session has left\n\
-         Exec={}\n\
+         Exec=\"{}\"\n\
          Icon=gcloud-dot\n\
          Terminal=false\n\
          Categories=Utility;Development;\n\
          X-GNOME-Autostart-enabled=true\n",
-        exe.display()
+        desktop_exec_quote(&exe.display().to_string())
     );
     std::fs::write(&path, entry)
+}
+
+/// Escapes a path for a quoted Exec= value (Desktop Entry spec: backslash,
+/// double quote, backtick and dollar get a backslash, and % is doubled).
+#[cfg(all(unix, not(target_os = "macos")))]
+fn desktop_exec_quote(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '\\' | '"' | '`' | '$' => {
+                out.push('\\');
+                out.push(c);
+            }
+            '%' => out.push_str("%%"),
+            _ => out.push(c),
+        }
+    }
+    out
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -201,6 +239,20 @@ mod tests {
     #[test]
     fn queries_do_not_panic_on_any_platform() {
         let _ = is_enabled();
+    }
+
+    #[test]
+    fn temp_folders_are_refused() {
+        assert!(in_temp_dir(std::path::Path::new("/tmp/.mount_abc/usr/bin/gcloud-dot")));
+        assert!(in_temp_dir(std::path::Path::new("/dev/shm/x")));
+        assert!(!in_temp_dir(std::path::Path::new("/home/me/Apps/GCloud_Dot.AppImage")));
+        assert!(!in_temp_dir(std::path::Path::new("/tmpfoo/x")));
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn exec_paths_are_quoted() {
+        assert_eq!(desktop_exec_quote("/home/me/My Apps/a$b%c"), "/home/me/My Apps/a\\$b%%c");
     }
 
     #[test]
