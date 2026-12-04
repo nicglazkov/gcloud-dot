@@ -58,9 +58,15 @@ fn executable() -> std::io::Result<PathBuf> {
 /// A login item pointing into a shared temp folder runs whatever another
 /// user puts there next, so those paths are refused.
 fn in_temp_dir(p: &std::path::Path) -> bool {
-    ["/tmp", "/var/tmp", "/dev/shm", "/private/tmp", "/private/var/tmp"]
-        .iter()
-        .any(|d| p.starts_with(d))
+    [
+        "/tmp",
+        "/var/tmp",
+        "/dev/shm",
+        "/private/tmp",
+        "/private/var/tmp",
+    ]
+    .iter()
+    .any(|d| p.starts_with(d))
 }
 
 // ---------------------------------------------------------------- macOS
@@ -243,16 +249,23 @@ mod tests {
 
     #[test]
     fn temp_folders_are_refused() {
-        assert!(in_temp_dir(std::path::Path::new("/tmp/.mount_abc/usr/bin/gcloud-dot")));
+        assert!(in_temp_dir(std::path::Path::new(
+            "/tmp/.mount_abc/usr/bin/gcloud-dot"
+        )));
         assert!(in_temp_dir(std::path::Path::new("/dev/shm/x")));
-        assert!(!in_temp_dir(std::path::Path::new("/home/me/Apps/GCloud_Dot.AppImage")));
+        assert!(!in_temp_dir(std::path::Path::new(
+            "/home/me/Apps/GCloud_Dot.AppImage"
+        )));
         assert!(!in_temp_dir(std::path::Path::new("/tmpfoo/x")));
     }
 
     #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn exec_paths_are_quoted() {
-        assert_eq!(desktop_exec_quote("/home/me/My Apps/a$b%c"), "/home/me/My Apps/a\\$b%%c");
+        assert_eq!(
+            desktop_exec_quote("/home/me/My Apps/a$b%c"),
+            "/home/me/My Apps/a\\$b%%c"
+        );
     }
 
     #[test]
