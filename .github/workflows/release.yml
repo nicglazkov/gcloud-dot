@@ -114,7 +114,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
         run: |
-          python3 -m pip install --break-system-packages --quiet dmgbuild
+          python3 -m pip install --break-system-packages --quiet dmgbuild==1.6.5
           if [ -n "$ASC_KEY_P8" ]; then
             echo "$ASC_KEY_P8" | base64 --decode > /tmp/asc.p8
             cat > signing.env <<EOF
